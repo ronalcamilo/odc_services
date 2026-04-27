@@ -1,0 +1,15 @@
+query Roles {
+  roles { id name description createdAt permissions { id code description } }
+}
+query Permissions { permissions { id code description } }
+mutation CreateRole($input: CreateRoleInput!) {
+  createRole(input: $input) { id name description }
+}
+mutation UpdateRole($id: ID!, $input: UpdateRoleInput!) {
+  updateRole(id: $id, input: $input) { id name description }
+}
+mutation DeleteRole($id: ID!) { deleteRole(id: $id) }
+mutation AssignRoleToUser($userId: ID!, $roleId: ID!) { assignRoleToUser(userId: $userId, roleId: $roleId) }
+mutation RevokeRoleFromUser($userId: ID!, $roleId: ID!) { revokeRoleFromUser(userId: $userId, roleId: $roleId) }
+mutation AssignPermissionToRole($roleId: ID!, $permissionId: ID!) { assignPermissionToRole(roleId: $roleId, permissionId: $permissionId) }
+mutation RevokePermissionFromRole($roleId: ID!, $permissionId: ID!) { revokePermissionFromRole(roleId: $roleId, permissionId: $permissionId) }

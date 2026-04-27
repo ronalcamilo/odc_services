@@ -1,0 +1,22 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(pnpm --version)",
+      "Bash(docker --version)",
+      "Bash(docker compose *)",
+      "Bash(git --version)",
+      "Bash(corepack --version)",
+      "Read(//Applications/**)",
+      "Bash(corepack enable *)",
+      "Bash(corepack prepare *)",
+      "Bash(git init *)",
+      "Bash(git config *)",
+      "Bash(mkdir -p .husky)",
+      "Bash(chmod +x /Users/ronalcamilo/sources/personal/ingenio/test/.husky/pre-commit /Users/ronalcamilo/sources/personal/ingenio/test/.husky/commit-msg)",
+      "Bash(pnpm install *)",
+      "Bash(pnpm typecheck *)",
+      "Bash(pnpm lint *)",
+      "Bash(pnpm --filter '@app/*' exec eslint . --ext .ts,.tsx,.js,.cjs --fix)"
+    ]
+  }
+}

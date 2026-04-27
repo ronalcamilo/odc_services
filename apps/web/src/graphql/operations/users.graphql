@@ -1,0 +1,13 @@
+query Users($filter: UsersFilter, $page: Int, $limit: Int) {
+  users(filter: $filter, page: $page, limit: $limit) {
+    items { id email firstName lastName status mustChangePassword roles permissions createdAt updatedAt }
+    total page limit
+  }
+}
+query User($id: ID!) {
+  user(id: $id) { id email firstName lastName status mustChangePassword roles permissions createdAt updatedAt }
+}
+mutation UpdateUser($id: ID!, $input: UpdateUserInput!) {
+  updateUser(id: $id, input: $input) { id email firstName lastName status }
+}
+mutation DeactivateUser($id: ID!) { deactivateUser(id: $id) }

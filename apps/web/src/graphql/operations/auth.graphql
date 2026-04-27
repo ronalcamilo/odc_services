@@ -1,0 +1,20 @@
+mutation Login($input: LoginInput!) {
+  login(input: $input) {
+    tokens { accessToken refreshToken }
+    user { id email firstName lastName status mustChangePassword roles permissions createdAt updatedAt }
+  }
+}
+
+mutation RefreshToken($refreshToken: String!) {
+  refreshToken(refreshToken: $refreshToken) { accessToken refreshToken }
+}
+
+mutation Logout($refreshToken: String!) { logout(refreshToken: $refreshToken) }
+
+mutation LogoutAll { logoutAll }
+
+mutation ChangePassword($input: ChangePasswordInput!) { changePassword(input: $input) }
+
+query Me {
+  me { id email firstName lastName status mustChangePassword roles permissions createdAt updatedAt }
+}

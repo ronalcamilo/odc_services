@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!--
+      Phase 5 hardening — Content Security Policy.
+      - connect-src whitelists localhost backend + Sentry. UPDATE this for production
+        deploys with the real backend host (and any production Sentry ingest URL).
+      - style-src 'unsafe-inline' is required because Radix/shadcn occasionally inject
+        inline style attributes for animations. Tailwind itself ships as a bundled
+        stylesheet covered by 'self'. The pragmatic trade-off is documented in README.
+    -->
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' http://localhost:4000 ws://localhost:4000 https://*.sentry.io; frame-ancestors 'none'; base-uri 'self'; form-action 'self';"
+    />
+    <title>App Web</title>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

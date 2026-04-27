@@ -1,0 +1,56 @@
+# Deploy backend to Railway after CI passes on main.
+#
+# Required GitHub Secrets:
+#   RAILWAY_TOKEN          - Railway service-scoped or project-scoped token
+#   RAILWAY_SERVICE_NAME   - Railway service name (e.g. "backend")
+#   PROD_DATABASE_URL      - Production Postgres URL, used ONLY for migrations
+#
+# Optional:
+#   RAILWAY_PROJECT_ID     - If you scope the token at the account level
+#
+# Supply-chain note: The Railway CLI is installed via `curl | sh` from
+# https://railway.app/install.sh. This is the official installer but pins no
+# version — if reproducibility matters, vendor the install or pin a tag.
+name: Deploy backend (Railway)
+
+on:
+  workflow_run:
+    workflows: ["CI"]
+    types: [completed]
+    branches: [main]
+
+concurrency:
+  group: deploy-backend
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Migrate and deploy
+    if: ${{ github.event.workflow_run.conclusion == 'success' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+
+      - name: Run migrations against production
+        env:
+          DATABASE_URL: ${{ secrets.PROD_DATABASE_URL }}
+        run: pnpm --filter @app/backend exec node-pg-migrate up
+
+      - name: Install Railway CLI
+        run: |
+          curl -fsSL https://railway.app/install.sh | sh
+          # The installer typically drops the binary into one of these paths.
+          # Add the most common locations to PATH so the next step finds it.
+          if [ -d "$HOME/.railway/bin" ]; then
+            echo "$HOME/.railway/bin" >> "$GITHUB_PATH"
+          fi
+          if [ -d "$HOME/.local/bin" ]; then
+            echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          fi
+
+      - name: Deploy to Railway
+        env:
+          RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
+          RAILWAY_PROJECT_ID: ${{ secrets.RAILWAY_PROJECT_ID }}
+        run: railway up --service "${{ secrets.RAILWAY_SERVICE_NAME }}" --detach

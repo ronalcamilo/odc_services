@@ -1,0 +1,164 @@
+# CI: lint, typecheck, unit tests (backend, web, mobile), e2e (web), build.
+# Triggers on push to main and pull_request to main.
+#
+# Optional env (set as repo secrets to enable Turbo remote cache):
+#   TURBO_TOKEN, TURBO_TEAM
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  TURBO_TOKEN: ${{ secrets.TURBO_TOKEN }}
+  TURBO_TEAM: ${{ secrets.TURBO_TEAM }}
+
+jobs:
+  lint:
+    name: Lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - name: Run lint
+        run: pnpm lint
+
+  typecheck:
+    name: Typecheck
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - name: Run typecheck
+        run: pnpm typecheck
+
+  test-backend:
+    name: Test (backend)
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: appdb
+          POSTGRES_USER: app
+          POSTGRES_PASSWORD: app
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U app -d appdb"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      NODE_ENV: test
+      DATABASE_URL: postgres://app:app@localhost:5432/appdb
+      DATABASE_URL_TEST: postgres://app:app@localhost:5432/appdb_test
+      JWT_ACCESS_SECRET: ci-access-secret-not-for-prod-xxxxxxxx
+      JWT_REFRESH_SECRET: ci-refresh-secret-not-for-prod-xxxxxxxx
+      SMTP_FROM: "Ingenio CI <no-reply@ingenio.local>"
+      APP_WEB_URL: http://localhost:5173
+      ADMIN_BOOTSTRAP_EMAIL: admin@ingenio.local
+      ADMIN_BOOTSTRAP_PASSWORD: ChangeMe123!
+      LOG_LEVEL: warn
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - name: Create test database
+        run: PGPASSWORD=app psql -h localhost -U app -d appdb -c "CREATE DATABASE appdb_test"
+      - name: Migrate primary database
+        run: pnpm --filter @app/backend db:migrate
+      - name: Migrate test database
+        run: pnpm --filter @app/backend db:migrate:test
+      - name: Run backend tests
+        run: pnpm --filter @app/backend test
+
+  test-web:
+    name: Test (web)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - name: Run web unit tests
+        run: pnpm --filter @app/web test
+
+  test-mobile:
+    name: Test (mobile)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - name: Run mobile unit tests
+        run: pnpm --filter @app/mobile test
+
+  e2e-web:
+    name: E2E (web + backend)
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: appdb
+          POSTGRES_USER: app
+          POSTGRES_PASSWORD: app
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U app -d appdb"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      NODE_ENV: test
+      DATABASE_URL: postgres://app:app@localhost:5432/appdb
+      DATABASE_URL_TEST: postgres://app:app@localhost:5432/appdb_test
+      JWT_ACCESS_SECRET: ci-access-secret-not-for-prod-xxxxxxxx
+      JWT_REFRESH_SECRET: ci-refresh-secret-not-for-prod-xxxxxxxx
+      SMTP_FROM: "Ingenio CI <no-reply@ingenio.local>"
+      APP_WEB_URL: http://localhost:5173
+      ADMIN_BOOTSTRAP_EMAIL: admin@ingenio.local
+      ADMIN_BOOTSTRAP_PASSWORD: ChangeMe123!
+      LOG_LEVEL: warn
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - name: Create test database
+        run: PGPASSWORD=app psql -h localhost -U app -d appdb -c "CREATE DATABASE appdb_test"
+      - name: Migrate primary database
+        run: pnpm --filter @app/backend db:migrate
+      - name: Migrate test database
+        run: pnpm --filter @app/backend db:migrate:test
+      - name: Seed database
+        run: pnpm --filter @app/backend db:seed
+      - name: Install Playwright browsers
+        run: pnpm --filter @app/web exec playwright install --with-deps chromium
+      - name: Run Playwright tests
+        run: pnpm --filter @app/web exec playwright test
+      - name: Upload Playwright report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: apps/web/playwright-report/
+          retention-days: 7
+      - name: Upload test results
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-test-results
+          path: apps/web/test-results/
+          retention-days: 7
+
+  build:
+    name: Build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - name: Build all packages
+        run: pnpm build

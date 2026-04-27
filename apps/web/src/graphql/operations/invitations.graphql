@@ -1,0 +1,12 @@
+query PendingInvitations {
+  pendingInvitations { id email expiresAt usedAt roleName invitedByEmail createdAt }
+}
+mutation InviteUser($input: InviteUserInput!) {
+  inviteUser(input: $input) { id email expiresAt roleName }
+}
+mutation AcceptInvitation($input: AcceptInvitationInput!) {
+  acceptInvitation(input: $input) {
+    tokens { accessToken refreshToken }
+    user { id email firstName lastName status mustChangePassword roles permissions createdAt updatedAt }
+  }
+}

@@ -1,0 +1,58 @@
+# Deploy web SPA to Vercel after CI passes on main.
+#
+# Required GitHub Secrets:
+#   VERCEL_TOKEN           - Vercel access token (https://vercel.com/account/tokens)
+#   VERCEL_ORG_ID          - Org/team id (from `vercel link` -> .vercel/project.json)
+#   VERCEL_PROJECT_ID      - Project id for the web app
+#
+# Optional:
+#   VITE_API_URL           - Backend GraphQL URL baked into the build
+#   VITE_SOCKET_URL        - Socket.IO URL baked into the build
+#   VITE_SENTRY_DSN        - Sentry DSN for the web app
+#
+# Notes:
+# - Uses the official Vercel CLI; auto-deploy from Vercel's git integration is
+#   intentionally NOT used so that this workflow gates on CI success first.
+# - The build runs locally in this job (`vercel build`) so we control Node and
+#   pnpm versions via the shared setup action.
+name: Deploy web (Vercel)
+
+on:
+  workflow_run:
+    workflows: ["CI"]
+    types: [completed]
+    branches: [main]
+
+concurrency:
+  group: deploy-web
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Build and deploy
+    if: ${{ github.event.workflow_run.conclusion == 'success' }}
+    runs-on: ubuntu-latest
+    env:
+      VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+      VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+
+      - name: Install Vercel CLI
+        run: pnpm add -g vercel@latest
+
+      - name: Pull Vercel environment
+        run: vercel pull --yes --environment=production --token=${{ secrets.VERCEL_TOKEN }}
+
+      - name: Build web app
+        env:
+          VITE_API_URL: ${{ secrets.VITE_API_URL }}
+          VITE_SOCKET_URL: ${{ secrets.VITE_SOCKET_URL }}
+          VITE_SENTRY_DSN: ${{ secrets.VITE_SENTRY_DSN }}
+        run: |
+          pnpm --filter @app/web build
+          vercel build --prod --token=${{ secrets.VERCEL_TOKEN }}
+
+      - name: Deploy to Vercel
+        run: vercel deploy --prebuilt --prod --token=${{ secrets.VERCEL_TOKEN }}
